@@ -3,6 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ironkey/app_theme.dart';
+import 'package:ironkey/password_generator.dart';
+import 'package:ironkey/pin_password_generator.dart';
+import 'package:ironkey/standard_password_generator.dart';
 
 void main() {
   runApp(IronKeyApp());
@@ -36,6 +39,14 @@ class _IronKeyScreenState extends State<IronKeyScreen> {
   final TextEditingController _passwordController =
       TextEditingController(); // Cada TextField precisa de um Controller para armazenar os valores inseridos
 
+  PasswordType passwordSelectedType =
+      PasswordType.pin; // Variável que representa o tipo de senha escolhido
+
+  bool isEditable = false; // Variável para controlar se a opção de "editar senha" está habilitada
+
+  bool isTheme = false;
+
+
   @override
   void initState() {
     // É a inicialização dos estados, será o primeiro método a ser executado (o estado inicial)
@@ -64,23 +75,30 @@ class _IronKeyScreenState extends State<IronKeyScreen> {
   }
 
   void generatePassword() {
-    const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    const lower = "abcdefghijklmnopqrstuvwxyz";
-    const numbers = "0123456789";
-    const symbols = "!@#\$%&*";
-    final chars = upper + lower + numbers + symbols;
-    final random = Random();
+    late final PasswordGenerator
+    generator; // O late define que eu posso iniciar a variável posteriormente
+
+    switch (passwordSelectedType) {
+      case PasswordType.pin:
+        generator = PinPasswordGenerator();
+        break;
+      case PasswordType.standard:
+        generator = StandardPasswordGenerator();
+        break;
+    }
+
     setState(() {
-      _passwordController.text = List.generate( // Estou pedindo para gerar uma lista de 
-        12, // 12 caracteres
-        (_) => chars[random.nextInt(chars.length)], // A cada posição que o List.generate passa, ele gera um índice, se eu não for usar esse índice para nada, posso utilizar o _
-        // Para cada índice da minha lista de 12 caracteres, é atribuído um caractere aleatório contido no chars
-      ).join();
+      _passwordController.text = generator.generate(12);
     });
   }
 
   @override
   Widget build(BuildContext context) {
+
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme; // Essas duas linhas definem que o colorScheme será baseado no tema que está sendo utilizado pelo usuário
+    final customTheme;
+
     return Scaffold(
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -108,10 +126,14 @@ class _IronKeyScreenState extends State<IronKeyScreen> {
                       maxLines: 2,
                       overflow: TextOverflow
                           .ellipsis, // Caso dê algum overflow, ele será tratado com reticências
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 24),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 24,
+                      ),
                     ),
                     SizedBox(height: 16),
                     TextField(
+                      enabled: isEditable,
                       controller: _passwordController,
                       maxLength: 12,
                       decoration: InputDecoration(
@@ -128,14 +150,76 @@ class _IronKeyScreenState extends State<IronKeyScreen> {
                             : null,
                       ),
                     ),
+
+                    Align(
+                      // O Align é um Widget que utilizamos para alinhar somente o texto à esquerda (e o resto centralizado)
+                      alignment: Alignment.centerLeft,
+                      child: Text("Tipo de senha"),
+                    ),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: RadioListTile(
+                            // É um botão que podemos selecionar, porém, ao invés de somente no ícone do botão, toda a área dele será clicável
+                            value: PasswordType.pin,
+                            groupValue:
+                                passwordSelectedType, // É quem controla qual botão estará selecionado, toda vez que eu chamo o setState mais abaixo, irá definir qual botão está selecionado
+                            title: Text("PIN"),
+                            onChanged: (value) {
+                              setState(() {
+                                passwordSelectedType = value!;
+                              });
+                            },
+                          ),
+                        ),
+                        Expanded(
+                          child: RadioListTile(
+                            value: PasswordType.standard,
+                            groupValue: passwordSelectedType,
+                            title: Text("SENHA PADRÃO"),
+                            onChanged: (value) {
+                              setState(() {
+                                passwordSelectedType = value!;
+                              });
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    Divider(color: colorScheme.outline), // O Divider é um divisor - uma linha divisora
+
+                    Row(
+                      children: [
+                        Icon(isEditable ? Icons.lock_open : Icons.lock),
+                        SizedBox(width: 8),
+                        Expanded(child: Text("Permitir editar a senha?")),
+                        Switch(value: isEditable, onChanged: (value) {
+                          setState(() {
+                            isEditable = value;
+                          });
+                        })
+                      ],
+                    ),
+
+                    Divider(color: colorScheme.outline),
+                    const SizedBox(height: 20),
+
+                    if (isEditable) 
+                      Text("Senha Customizada")
+
                   ],
                 ),
               ),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(onPressed: () {
-                  generatePassword();
-                }, child: Text("Gerar senha")),
+                child: FilledButton(
+                  onPressed: () {
+                    generatePassword();
+                  },
+                  child: Text("Gerar senha"),
+                ),
               ),
             ],
           ),
@@ -144,3 +228,6 @@ class _IronKeyScreenState extends State<IronKeyScreen> {
     );
   }
 }
+
+// Tipos de senha que iremos trabalhar
+enum PasswordType { pin, standard }
