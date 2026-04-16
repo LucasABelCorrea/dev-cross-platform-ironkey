@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ironkey/app_theme.dart';
+import 'package:ironkey/models/password_complexity.dart';
 import 'package:ironkey/password_generator.dart';
 import 'package:ironkey/pin_password_generator.dart';
 import 'package:ironkey/standard_password_generator.dart';
@@ -42,10 +43,17 @@ class _IronKeyScreenState extends State<IronKeyScreen> {
   PasswordType passwordSelectedType =
       PasswordType.pin; // Variável que representa o tipo de senha escolhido
 
-  bool isEditable = false; // Variável para controlar se a opção de "editar senha" está habilitada
+  bool isEditable =
+      false; // Variável para controlar se a opção de "editar senha" está habilitada
 
-  bool isTheme = false;
+  bool includeUpperCase = true;
+  bool includeLowerCase = true;
+  bool includeNumbers = false;
+  bool includeSymbols = false;
 
+  int passwordLenght = 12;
+
+  PasswordComplexity selectedComplexity = PasswordComplexity.medium;
 
   @override
   void initState() {
@@ -83,133 +91,260 @@ class _IronKeyScreenState extends State<IronKeyScreen> {
         generator = PinPasswordGenerator();
         break;
       case PasswordType.standard:
-        generator = StandardPasswordGenerator();
+        generator = StandardPasswordGenerator(
+          includeLowercase: isEditable ? includeLowerCase : true,
+          includeUppercase: isEditable ? includeUpperCase : true,
+          includeNumbers: isEditable ? includeNumbers : true,
+          includeSymbols: isEditable ? includeSymbols : true,
+        );
         break;
     }
 
     setState(() {
-      _passwordController.text = generator.generate(12);
+      _passwordController.text = generator.generate(passwordLenght);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme; // Essas duas linhas definem que o colorScheme será baseado no tema que está sendo utilizado pelo usuário
-    final customTheme;
+    final colorScheme = theme
+        .colorScheme; // Essas duas linhas definem que o colorScheme será baseado no tema que está sendo utilizado pelo usuário
 
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: SafeArea(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
           child: Column(
             children: [
               Expanded(
-                child: Column(
-                  children: [
-                    ClipOval(
-                      // Para deixar a imagem arredondada
-                      child: SizedBox(
-                        width: 150,
-                        height: 150,
-                        child: Image.asset(
-                          "assets/images/iron_logo.jpg",
-                          fit: BoxFit.cover,
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      ClipOval(
+                        // Para deixar a imagem arredondada
+                        child: SizedBox(
+                          width: 150,
+                          height: 150,
+                          child: Image.asset(
+                            "assets/images/iron_logo.jpg",
+                            fit: BoxFit.cover,
+                          ),
+                        ), // Para preencher todo o circulo do ClipOval
+                      ),
+                      SizedBox(height: 16),
+                      Text(
+                        "Sua senha segura",
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow
+                            .ellipsis, // Caso dê algum overflow, ele será tratado com reticências
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 24,
                         ),
-                      ), // Para preencher todo o circulo do ClipOval
-                    ),
-                    SizedBox(height: 16),
-                    Text(
-                      "Sua senha segura",
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow
-                          .ellipsis, // Caso dê algum overflow, ele será tratado com reticências
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 24,
                       ),
-                    ),
-                    SizedBox(height: 16),
-                    TextField(
-                      enabled: isEditable,
-                      controller: _passwordController,
-                      maxLength: 12,
-                      decoration: InputDecoration(
-                        labelText: "Password",
-                        border: OutlineInputBorder(),
-                        prefix: Icon(Icons.lock),
-                        suffix: _passwordController.text.isNotEmpty
-                            ? IconButton(
-                                onPressed: () {
-                                  copyPassword(_passwordController.text);
-                                },
-                                icon: Icon(Icons.copy),
-                              )
-                            : null,
+                      SizedBox(height: 16),
+                      TextField(
+                        enabled: isEditable,
+                        controller: _passwordController,
+                        maxLength: 12,
+                        decoration: InputDecoration(
+                          labelText: "Password",
+                          border: OutlineInputBorder(),
+                          prefix: Icon(Icons.lock),
+                          suffix: _passwordController.text.isNotEmpty
+                              ? IconButton(
+                                  onPressed: () {
+                                    copyPassword(_passwordController.text);
+                                  },
+                                  icon: Icon(Icons.copy),
+                                )
+                              : null,
+                        ),
                       ),
-                    ),
 
-                    Align(
-                      // O Align é um Widget que utilizamos para alinhar somente o texto à esquerda (e o resto centralizado)
-                      alignment: Alignment.centerLeft,
-                      child: Text("Tipo de senha"),
-                    ),
+                      Align(
+                        // O Align é um Widget que utilizamos para alinhar somente o texto à esquerda (e o resto centralizado)
+                        alignment: Alignment.centerLeft,
+                        child: Text("Tipo de senha"),
+                      ),
 
-                    Row(
-                      children: [
-                        Expanded(
-                          child: RadioListTile(
-                            // É um botão que podemos selecionar, porém, ao invés de somente no ícone do botão, toda a área dele será clicável
-                            value: PasswordType.pin,
-                            groupValue:
-                                passwordSelectedType, // É quem controla qual botão estará selecionado, toda vez que eu chamo o setState mais abaixo, irá definir qual botão está selecionado
-                            title: Text("PIN"),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: RadioListTile(
+                              // É um botão que podemos selecionar, porém, ao invés de somente no ícone do botão, toda a área dele será clicável
+                              value: PasswordType.pin,
+                              groupValue:
+                                  passwordSelectedType, // É quem controla qual botão estará selecionado, toda vez que eu chamo o setState mais abaixo, irá definir qual botão está selecionado
+                              title: Text("PIN"),
+                              onChanged: (value) {
+                                setState(() {
+                                  passwordSelectedType = value!;
+                                });
+                              },
+                            ),
+                          ),
+                          Expanded(
+                            child: RadioListTile(
+                              value: PasswordType.standard,
+                              groupValue: passwordSelectedType,
+                              title: Text("SENHA PADRÃO"),
+                              onChanged: (value) {
+                                setState(() {
+                                  passwordSelectedType = value!;
+                                });
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      Divider(
+                        color: colorScheme.outline,
+                      ), // O Divider é um divisor - uma linha divisora
+
+                      Row(
+                        children: [
+                          Icon(isEditable ? Icons.lock_open : Icons.lock),
+                          SizedBox(width: 8),
+                          Expanded(child: Text("Permitir editar a senha?")),
+                          Switch(
+                            value: isEditable,
                             onChanged: (value) {
                               setState(() {
-                                passwordSelectedType = value!;
+                                isEditable = value;
                               });
                             },
                           ),
-                        ),
-                        Expanded(
-                          child: RadioListTile(
-                            value: PasswordType.standard,
-                            groupValue: passwordSelectedType,
-                            title: Text("SENHA PADRÃO"),
-                            onChanged: (value) {
-                              setState(() {
-                                passwordSelectedType = value!;
-                              });
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
 
-                    Divider(color: colorScheme.outline), // O Divider é um divisor - uma linha divisora
+                      Divider(color: colorScheme.outline),
+                      const SizedBox(height: 20),
 
-                    Row(
-                      children: [
-                        Icon(isEditable ? Icons.lock_open : Icons.lock),
-                        SizedBox(width: 8),
-                        Expanded(child: Text("Permitir editar a senha?")),
-                        Switch(value: isEditable, onChanged: (value) {
+                      const SizedBox(height: 20),
+
+                      //Dropdown
+                      DropdownButtonFormField<PasswordComplexity>(
+                        value: selectedComplexity,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Complexidade da senha',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: PasswordComplexity.values.map((complexity) {
+                          return DropdownMenuItem(
+                            value: complexity,
+                            child: Text(complexity.title),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
                           setState(() {
-                            isEditable = value;
+                            selectedComplexity = value!;
+                            passwordLenght = selectedComplexity.length;
                           });
-                        })
+                        },
+                      ),
+
+                      if (isEditable) ...[
+                        // Para que o if consiga executar diversas condições
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text("Tamanho da senha $passwordLenght"),
+                        ),
+
+                        Slider(
+                          value: passwordLenght.toDouble(),
+                          min: 4,
+                          max: 12,
+                          onChanged: (value) {
+                            setState(() {
+                              passwordLenght = value.toInt();
+                            });
+                            generatePassword();
+                          },
+                        ), // O slider NÃO ACEITA DOUBLE
+
+                        if (passwordSelectedType == PasswordType.standard) ...[
+                          // Checkboxes
+                          Row(
+                            children: [
+                              Expanded(
+                                child: CheckboxListTile(
+                                  value: includeUpperCase,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      //includeUpperCase = value!;
+                                      includeUpperCase =
+                                          value ??
+                                          false; // "Pega o value, caso esteja null, declare como false"
+                                    });
+                                  },
+                                  title: Text("Maiúsculas"),
+                                  controlAffinity: ListTileControlAffinity
+                                      .leading, // Para colocar o texto antes da checkbox
+                                ),
+                              ),
+                              Expanded(
+                                child: CheckboxListTile(
+                                  value: includeLowerCase,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      //includeLowerCase = value!;
+                                      includeLowerCase =
+                                          value ??
+                                          false; // "Pega o value, caso esteja null, declare como false"
+                                    });
+                                  },
+                                  title: Text("Minúsculas"),
+                                  controlAffinity: ListTileControlAffinity
+                                      .leading, // Para colocar o texto antes da checkbox
+                                ),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: CheckboxListTile(
+                                  value: includeNumbers,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      //includeNumbers = value!;
+                                      includeNumbers =
+                                          value ??
+                                          false; // "Pega o value, caso esteja null, declare como false"
+                                    });
+                                  },
+                                  title: Text("Números"),
+                                  controlAffinity: ListTileControlAffinity
+                                      .leading, // Para colocar o texto antes da checkbox
+                                ),
+                              ),
+                              Expanded(
+                                child: CheckboxListTile(
+                                  value: includeSymbols,
+                                  onChanged: (value) {
+                                    setState(() {
+                                      //includeNumbers = value!;
+                                      includeSymbols =
+                                          value ??
+                                          false; // "Pega o value, caso esteja null, declare como false"
+                                    });
+                                  },
+                                  title: Text("Simbolos"),
+                                  controlAffinity: ListTileControlAffinity
+                                      .leading, // Para colocar o texto antes da checkbox
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
-                    ),
-
-                    Divider(color: colorScheme.outline),
-                    const SizedBox(height: 20),
-
-                    if (isEditable) 
-                      Text("Senha Customizada")
-
-                  ],
+                    ],
+                  ),
                 ),
               ),
               SizedBox(
